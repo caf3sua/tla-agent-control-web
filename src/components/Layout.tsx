@@ -1,10 +1,10 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { KeyRound, LayoutDashboard, LogOut, ShieldCheck, Users } from 'lucide-react';
+import { Home, LayoutDashboard, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, family, logout } = useAuth();
+  const { user, family, families, selectFamily, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -15,26 +15,43 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const navItems = [
     { to: '/', label: 'Thiết bị Gia đình', icon: LayoutDashboard, show: true },
-    { to: '/family-settings', label: 'Mã PIN & Phím bí mật', icon: KeyRound, show: true },
-    { to: '/admin', label: 'Quản trị Admin', icon: Users, show: user?.role === 'admin' },
+    { to: '/families', label: 'Quản lý Gia đình', icon: Home, show: true },
+    { to: '/admin', label: 'Quản trị Tài khoản', icon: Users, show: user?.role === 'admin' },
   ];
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+          <div className="flex items-center gap-5">
+            <div className="flex items-center gap-2.5">
+              <Link to="/" className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shrink-0">
                 <ShieldCheck className="w-5 h-5" />
-              </div>
+              </Link>
               <div>
-                <div className="font-bold text-slate-900 leading-tight">TLA Parent Guard</div>
-                <div className="text-xs text-slate-500">
-                  {family ? family.name : 'Chưa thiết lập gia đình'}
-                </div>
+                <Link to="/" className="font-bold text-slate-900 leading-tight block">
+                  TLA Parent Guard
+                </Link>
+                {families.length > 1 ? (
+                  <select
+                    value={family?.id || ''}
+                    onChange={(e) => selectFamily(e.target.value)}
+                    className="text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 rounded-md px-1.5 py-0.5 mt-0.5 outline-none cursor-pointer"
+                    title="Chuyển đổi Gia đình đang điều khiển"
+                  >
+                    {families.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        🏠 {f.name} ({f.device_count} PC)
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="text-xs text-slate-500">
+                    {family ? `🏠 ${family.name}` : 'Chưa có gia đình'}
+                  </div>
+                )}
               </div>
-            </Link>
+            </div>
 
             <nav className="hidden md:flex items-center gap-1">
               {navItems

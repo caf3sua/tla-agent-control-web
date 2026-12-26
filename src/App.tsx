@@ -7,7 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminPage } from './pages/AdminPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DeviceDetailPage } from './pages/DeviceDetailPage';
-import { FamilySetupPage } from './pages/FamilySetupPage';
+import { FamiliesPage } from './pages/FamiliesPage';
 import { LoginPage } from './pages/LoginPage';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -42,13 +42,14 @@ const AppRoutes: React.FC = () => {
         }
       />
       <Route
-        path="/family-settings"
+        path="/families"
         element={
           <ProtectedRoute>
-            <FamilySetupPage />
+            <FamiliesPage />
           </ProtectedRoute>
         }
       />
+      <Route path="/family-settings" element={<Navigate to="/families" replace />} />
       <Route
         path="/devices/:deviceId"
         element={

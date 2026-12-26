@@ -12,6 +12,7 @@ export interface User {
   is_active: boolean;
   has_family: boolean;
   family_id?: string | null;
+  managed_family_count?: number;
   created_at?: string;
 }
 
@@ -21,6 +22,16 @@ export interface AuthTokenResponse {
   user: User;
 }
 
+export interface FamilyMember {
+  user_id: string;
+  role: 'owner' | 'parent';
+  username?: string | null;
+  email?: string | null;
+  full_name?: string | null;
+  avatar_url?: string | null;
+  system_role?: string | null;
+}
+
 export interface Family {
   id: string;
   name: string;
@@ -28,6 +39,8 @@ export interface Family {
   has_master_pin: boolean;
   secret_hotkey: string;
   security_version: number;
+  device_count: number;
+  members: FamilyMember[];
   created_at?: string;
 }
 

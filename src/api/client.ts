@@ -18,6 +18,7 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localh
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 
 const TOKEN_STORAGE_KEY = 'tla_access_token';
+const FAMILY_STORAGE_KEY = 'tla_selected_family_id';
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -31,6 +32,18 @@ export function setStoredToken(token: string | null): void {
   }
 }
 
+export function getStoredFamilyId(): string | null {
+  return localStorage.getItem(FAMILY_STORAGE_KEY);
+}
+
+export function setStoredFamilyId(familyId: string | null): void {
+  if (familyId) {
+    localStorage.setItem(FAMILY_STORAGE_KEY, familyId);
+  } else {
+    localStorage.removeItem(FAMILY_STORAGE_KEY);
+  }
+}
+
 export const http = axios.create({
   baseURL: `${API_BASE_URL}/api/v1`,
   timeout: 15000,
@@ -40,6 +53,10 @@ http.interceptors.request.use((config) => {
   const token = getStoredToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  const selectedFamilyId = getStoredFamilyId();
+  if (selectedFamilyId) {
+    config.headers['X-Family-Id'] = selectedFamilyId;
   }
   return config;
 });
@@ -66,16 +83,50 @@ export const authApi = {
 
 // ---------------- Family ----------------
 export const familyApi = {
+  list: async () => {
+    const { data } = await http.get<Family[]>('/families');
+    return data;
+  },
   getCurrent: async () => {
     const { data } = await http.get<Family | null>('/families/current');
     return data;
   },
-  create: async (payload: { name: string; master_pin: string; secret_hotkey: string }) => {
+  create: async (payload: {
+    name: string;
+    master_pin: string;
+    secret_hotkey: string;
+    member_user_ids?: string[];
+  }) => {
     const { data } = await http.post<Family>('/families', payload);
     return data;
   },
   update: async (payload: { name?: string; master_pin?: string; secret_hotkey?: string }) => {
     const { data } = await http.put<Family>('/families/current', payload);
+    return data;
+  },
+  updateById: async (
+    familyId: string,
+    payload: { name?: string; master_pin?: string; secret_hotkey?: string }
+  ) => {
+    const { data } = await http.put<Family>(`/families/${familyId}`, payload);
+    return data;
+  },
+  remove: async (familyId: string) => {
+    await http.delete(`/families/${familyId}`);
+  },
+  assignMembers: async (
+    familyId: string,
+    payload: { user_ids?: string[]; identifier?: string; role?: 'owner' | 'parent' }
+  ) => {
+    const { data } = await http.post<Family>(`/families/${familyId}/members`, payload);
+    return data;
+  },
+  updateMemberRole: async (familyId: string, userId: string, role: 'owner' | 'parent') => {
+    const { data } = await http.patch<Family>(`/families/${familyId}/members/${userId}`, { role });
+    return data;
+  },
+  removeMember: async (familyId: string, userId: string) => {
+    const { data } = await http.delete<Family>(`/families/${familyId}/members/${userId}`);
     return data;
   },
 };

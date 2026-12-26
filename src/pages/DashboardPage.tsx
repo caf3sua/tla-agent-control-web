@@ -20,14 +20,14 @@ import type { Device, SoftwareInstallPolicy } from '../types';
 import { formatDuration, formatMinutes, formatRelativeTime } from '../utils/format';
 
 export const DashboardPage: React.FC = () => {
-  const { user, family } = useAuth();
+  const { family } = useAuth();
   const [devices, setDevices] = useState<Device[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyDeviceId, setBusyDeviceId] = useState<string | null>(null);
   const [showPairing, setShowPairing] = useState(false);
 
   const loadDevices = useCallback(async () => {
-    if (!family) return;
+    if (!family?.id) return;
     try {
       const list = await devicesApi.list();
       setDevices(list);
@@ -36,9 +36,10 @@ export const DashboardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [family]);
+  }, [family?.id]);
 
   useEffect(() => {
+    setLoading(true);
     void loadDevices();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -48,8 +49,8 @@ export const DashboardPage: React.FC = () => {
     return () => clearInterval(timer);
   }, [loadDevices]);
 
-  if (!user?.has_family || !family) {
-    return <Navigate to="/family-settings" replace />;
+  if (!family) {
+    return <Navigate to="/families" replace />;
   }
 
   const toggleLock = async (dev: Device) => {
