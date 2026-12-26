@@ -50,6 +50,9 @@ export interface AllowedTimeWindow {
 }
 
 export interface DeviceControls {
+  monitoring_enabled: boolean;
+  web_history_enabled: boolean;
+  time_limit_enabled: boolean;
   force_lock_screen: boolean;
   network_blocked: boolean;
   software_install_policy: SoftwareInstallPolicy;
@@ -66,6 +69,7 @@ export interface TimePolicy {
 }
 
 export interface ReportedState {
+  is_monitoring_active?: boolean;
   is_screen_locked: boolean;
   lock_reason?: string | null;
   is_network_blocked: boolean;

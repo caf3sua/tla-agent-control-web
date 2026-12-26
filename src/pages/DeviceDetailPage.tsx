@@ -9,6 +9,8 @@ import {
   Lock,
   LockOpen,
   Package,
+  PauseCircle,
+  PlayCircle,
   Plus,
   Search,
   Trash2,
@@ -239,12 +241,40 @@ export const DeviceDetailPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={async () => {
+              const cur = device.controls.monitoring_enabled !== false;
+              const updated = await devicesApi.updateControls(device.id, {
+                monitoring_enabled: !cur,
+              });
+              setDevice(updated);
+            }}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border transition ${
+              device.controls.monitoring_enabled === false
+                ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+            }`}
+          >
+            {device.controls.monitoring_enabled === false ? (
+              <>
+                <PlayCircle className="w-4 h-4" />
+                Bật lại Giám sát
+              </>
+            ) : (
+              <>
+                <PauseCircle className="w-4 h-4" />
+                Chuyển Inactive
+              </>
+            )}
+          </button>
+
+          <button
+            disabled={device.controls.monitoring_enabled === false}
+            onClick={async () => {
               const updated = await devicesApi.updateControls(device.id, {
                 force_lock_screen: !device.controls.force_lock_screen,
               });
               setDevice(updated);
             }}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border transition ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border transition disabled:opacity-40 ${
               device.controls.force_lock_screen
                 ? 'bg-amber-600 text-white border-amber-600'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -255,13 +285,14 @@ export const DeviceDetailPage: React.FC = () => {
           </button>
 
           <button
+            disabled={device.controls.monitoring_enabled === false}
             onClick={async () => {
               const updated = await devicesApi.updateControls(device.id, {
                 network_blocked: !device.controls.network_blocked,
               });
               setDevice(updated);
             }}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border transition ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold border transition disabled:opacity-40 ${
               device.controls.network_blocked
                 ? 'bg-rose-600 text-white border-rose-600'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
