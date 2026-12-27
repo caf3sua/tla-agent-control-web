@@ -422,7 +422,7 @@ export const DashboardPage: React.FC = () => {
                           )}
                         </div>
                         <div className="text-xs text-slate-500 truncate mt-0.5">
-                          {dev.hostname} • {formatRelativeTime(dev.last_seen_at)}
+                          {dev.hostname} • v{dev.agent_version} • {formatRelativeTime(dev.last_seen_at)}
                         </div>
                       </div>
                     </div>
@@ -731,7 +731,11 @@ export const DashboardPage: React.FC = () => {
                             <Plus className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
                             Cộng thêm vào lịch
                           </div>
-                          {dev.time_policy.bonus_minutes_today !== 0 && (
+                          {dev.time_policy.bonus_minutes_today !== 0 &&
+                            dev.time_policy.bonus_minutes_date ===
+                              new Date(Date.now() + (dev.time_policy.timezone_offset_minutes ?? 420) * 60000)
+                                .toISOString()
+                                .slice(0, 10) && (
                             <button
                               type="button"
                               disabled={isBusy || !monitoringEnabled || !timeLimitEnabled}
