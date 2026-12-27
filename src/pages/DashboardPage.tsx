@@ -1,19 +1,21 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import {
   CalendarClock,
   ChevronRight,
   Clock,
   Globe,
+  History,
   Infinity as InfinityIcon,
   Laptop,
   Lock,
   LockOpen,
-  PauseCircle,
-  PlayCircle,
+  MoreVertical,
+  Play,
   Plus,
   RefreshCw,
   Search,
+  Shield,
   ShieldAlert,
   Wifi,
   WifiOff,
@@ -37,13 +39,13 @@ const ToggleSwitch: React.FC<SwitchProps> = ({ checked, disabled, onChange }) =>
     aria-checked={checked}
     disabled={disabled}
     onClick={onChange}
-    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed ${
+    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed ${
       checked ? 'bg-brand-600' : 'bg-slate-300'
     }`}
   >
     <span
-      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-        checked ? 'translate-x-5' : 'translate-x-0'
+      className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+        checked ? 'translate-x-4' : 'translate-x-0'
       }`}
     />
   </button>
@@ -57,6 +59,8 @@ export const DashboardPage: React.FC = () => {
   const [showPairing, setShowPairing] = useState(false);
   const [filter, setFilter] = useState<'all' | 'online' | 'offline' | 'inactive' | 'locked'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [openMenuDeviceId, setOpenMenuDeviceId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const loadDevices = useCallback(async () => {
     if (!family?.id) return;
@@ -80,6 +84,28 @@ export const DashboardPage: React.FC = () => {
     }, 5000);
     return () => clearInterval(timer);
   }, [loadDevices]);
+
+  // Close dropdown menu when clicking outside or pressing Escape
+  useEffect(() => {
+    if (!openMenuDeviceId) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenuDeviceId(null);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenuDeviceId(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [openMenuDeviceId]);
 
   if (!family) {
     return <Navigate to="/families" replace />;
@@ -326,6 +352,7 @@ export const DashboardPage: React.FC = () => {
             const monitoringEnabled = dev.controls.monitoring_enabled !== false;
             const webHistoryEnabled = dev.controls.web_history_enabled !== false;
             const timeLimitEnabled = dev.controls.time_limit_enabled !== false;
+            const isMenuOpen = openMenuDeviceId === dev.id;
 
             const limitSec = dev.effective_daily_limit_minutes * 60;
             const percent =
@@ -336,22 +363,23 @@ export const DashboardPage: React.FC = () => {
             const isLocked =
               monitoringEnabled &&
               (dev.controls.force_lock_screen || dev.reported_state.is_screen_locked);
+            const sess = getSessionStatus(dev);
 
             return (
               <div
                 key={dev.id}
-                className={`bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col justify-between transition ${
-                  monitoringEnabled ? 'border-slate-200' : 'border-amber-300 bg-slate-50/40'
+                className={`relative bg-white rounded-2xl border shadow-sm transition ${
+                  monitoringEnabled ? 'border-slate-200/90 hover:shadow-md' : 'border-amber-300 bg-amber-50/15'
                 }`}
               >
-                <div className="p-6 space-y-5">
-                  {/* Top Info + Master Active/Inactive Switch */}
+                <div className="p-5 sm:p-6 space-y-4">
+                  {/* Card Header: Device Info + Status Badges + Top-Right Menu Icon */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
                           !monitoringEnabled
-                            ? 'bg-amber-50 text-amber-600'
+                            ? 'bg-amber-100/80 text-amber-700'
                             : dev.is_online
                             ? 'bg-emerald-50 text-emerald-600'
                             : 'bg-slate-100 text-slate-400'
@@ -369,7 +397,7 @@ export const DashboardPage: React.FC = () => {
                           </Link>
                           {dev.is_online ? (
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                               Online
                             </span>
                           ) : (
@@ -378,229 +406,362 @@ export const DashboardPage: React.FC = () => {
                             </span>
                           )}
                           {!monitoringEnabled && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
                               Inactive
                             </span>
                           )}
+                          {monitoringEnabled && !webHistoryEnabled && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
+                              Tắt Web
+                            </span>
+                          )}
+                          {monitoringEnabled && !timeLimitEnabled && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                              Không giới hạn giờ
+                            </span>
+                          )}
                         </div>
-                        <div className="text-xs text-slate-500 truncate">
-                          {dev.hostname} • {dev.os_version} • Cập nhật: {formatRelativeTime(dev.last_seen_at)}
+                        <div className="text-xs text-slate-500 truncate mt-0.5">
+                          {dev.hostname} • {formatRelativeTime(dev.last_seen_at)}
                         </div>
                       </div>
                     </div>
 
-                    <Link
-                      to={`/devices/${dev.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 bg-brand-50 px-3 py-1.5 rounded-lg shrink-0"
+                    {/* Top-Right Dropdown Menu Button */}
+                    <div
+                      className="relative shrink-0"
+                      ref={isMenuOpen ? menuContainerRef : null}
                     >
-                      Chi tiết & Lịch sử
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => setOpenMenuDeviceId(isMenuOpen ? null : dev.id)}
+                        className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                          isMenuOpen
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                        }`}
+                        title="Menu tùy chọn thiết bị"
+                        aria-label="Mở menu thiết bị"
+                      >
+                        <MoreVertical className="w-4 h-4" />
+                      </button>
 
-                  {/* Master Monitoring Mode Bar (Active vs Inactive) */}
-                  <div
-                    className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
-                      monitoringEnabled
-                        ? 'bg-emerald-50/60 border-emerald-200/80'
-                        : 'bg-amber-50 border-amber-200'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      {monitoringEnabled ? (
-                        <PlayCircle className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <PauseCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                      {isMenuOpen && (
+                        <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl z-30 overflow-hidden divide-y divide-slate-100">
+                          {/* 1. Xem chi tiết & lịch sử */}
+                          <div className="p-2">
+                            <Link
+                              to={`/devices/${dev.id}`}
+                              onClick={() => setOpenMenuDeviceId(null)}
+                              className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-800 hover:bg-brand-50 hover:text-brand-700 transition"
+                            >
+                              <span className="flex items-center gap-2.5">
+                                <History className="w-4 h-4 text-brand-600" />
+                                Xem chi tiết & lịch sử
+                              </span>
+                              <ChevronRight className="w-4 h-4 opacity-60" />
+                            </Link>
+                          </div>
+
+                          {/* 2. On/Off chế độ giám sát */}
+                          <div className="p-3">
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Shield
+                                  className={`w-4 h-4 shrink-0 ${
+                                    monitoringEnabled ? 'text-emerald-600' : 'text-amber-600'
+                                  }`}
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-slate-800">
+                                    Chế độ giám sát
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {monitoringEnabled ? 'Đang bật (Active)' : 'Đang tạm dừng (Inactive)'}
+                                  </div>
+                                </div>
+                              </div>
+                              <ToggleSwitch
+                                checked={monitoringEnabled}
+                                disabled={isBusy}
+                                onChange={() =>
+                                  void patchControls(dev, { monitoring_enabled: !monitoringEnabled })
+                                }
+                              />
+                            </div>
+                          </div>
+
+                          {/* 3. Cấu hình giám sát & điều khiển */}
+                          <div className="p-3 space-y-3">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+                              Cấu hình giám sát & điều khiển
+                            </div>
+
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Globe
+                                  className={`w-4 h-4 shrink-0 ${
+                                    webHistoryEnabled ? 'text-brand-600' : 'text-slate-400'
+                                  }`}
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-slate-800">
+                                    Thu thập dữ liệu Web
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {webHistoryEnabled ? 'Đang bật' : 'Đã tắt'}
+                                  </div>
+                                </div>
+                              </div>
+                              <ToggleSwitch
+                                checked={webHistoryEnabled}
+                                disabled={isBusy || !monitoringEnabled}
+                                onChange={() =>
+                                  void patchControls(dev, { web_history_enabled: !webHistoryEnabled })
+                                }
+                              />
+                            </div>
+
+                            <div className="flex items-center justify-between gap-3">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <Clock
+                                  className={`w-4 h-4 shrink-0 ${
+                                    timeLimitEnabled ? 'text-brand-600' : 'text-slate-400'
+                                  }`}
+                                />
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-slate-800">
+                                    Thiết lập giờ dùng
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">
+                                    {timeLimitEnabled ? 'Giới hạn theo lịch/phiên' : 'Dùng thoải mái'}
+                                  </div>
+                                </div>
+                              </div>
+                              <ToggleSwitch
+                                checked={timeLimitEnabled}
+                                disabled={isBusy || !monitoringEnabled}
+                                onChange={() =>
+                                  void patchControls(dev, { time_limit_enabled: !timeLimitEnabled })
+                                }
+                              />
+                            </div>
+                          </div>
+
+                          {/* 4. Cài phần mềm */}
+                          <div className="p-3 space-y-2">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+                              <ShieldAlert className="w-3.5 h-3.5" />
+                              Cài đặt phần mềm
+                            </div>
+                            <select
+                              disabled={isBusy || !monitoringEnabled}
+                              value={dev.controls.software_install_policy}
+                              onChange={(e) =>
+                                void patchControls(dev, {
+                                  software_install_policy: e.target.value as SoftwareInstallPolicy,
+                                })
+                              }
+                              className="w-full text-xs font-semibold rounded-xl border border-slate-300 px-3 py-2 bg-slate-50 text-slate-800 outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50"
+                            >
+                              <option value="require_password">Đòi Mã PIN phụ huynh</option>
+                              <option value="block_all">Cấm cài đặt toàn bộ</option>
+                              <option value="allow">Cho phép cài đặt</option>
+                            </select>
+                          </div>
+                        </div>
                       )}
-                      <div>
-                        <div
-                          className={`text-xs font-bold ${
-                            monitoringEnabled ? 'text-emerald-900' : 'text-amber-900'
-                          }`}
-                        >
-                          {monitoringEnabled
-                            ? 'Chế độ Giám sát: ĐANG HOẠT ĐỘNG (Active)'
-                            : 'Chế độ Giám sát: TẠM DỪNG (Inactive)'}
-                        </div>
-                        <div
-                          className={`text-[11.5px] leading-snug mt-0.5 ${
-                            monitoringEnabled ? 'text-emerald-700' : 'text-amber-800'
-                          }`}
-                        >
-                          {monitoringEnabled
-                            ? 'Agent đang giám sát và thực thi các quy tắc bên dưới.'
-                            : 'Đã dừng mọi giám sát, đếm giờ, thu thập dữ liệu, khóa màn hình và ngắt mạng.'}
-                        </div>
-                      </div>
                     </div>
-
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => void patchControls(dev, { monitoring_enabled: !monitoringEnabled })}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 transition shadow-sm ${
-                        monitoringEnabled
-                          ? 'bg-white text-amber-700 border border-amber-300 hover:bg-amber-50'
-                          : 'bg-emerald-600 text-white hover:bg-emerald-700'
-                      }`}
-                    >
-                      {monitoringEnabled ? 'Chuyển Inactive' : 'Bật Giám Sát'}
-                    </button>
                   </div>
+
+                  {/* Inactive Notice Banner (only shown when Inactive so parent knows why controls are dimmed) */}
+                  {!monitoringEnabled && (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+                      <span className="text-xs font-medium text-amber-800">
+                        Máy đang ở chế độ <strong>Inactive</strong> — tạm dừng mọi giám sát & khóa.
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void patchControls(dev, { monitoring_enabled: true })}
+                        className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
+                      >
+                        Bật lại
+                      </button>
+                    </div>
+                  )}
 
                   {/* Body Controls (Dimmed when Inactive) */}
-                  <div className={`space-y-4 transition ${!monitoringEnabled ? 'opacity-50 pointer-events-none select-none' : ''}`}>
+                  <div
+                    className={`space-y-4 transition ${
+                      !monitoringEnabled ? 'opacity-45 pointer-events-none select-none' : ''
+                    }`}
+                  >
                     {/* Usage Today / Session & MTD */}
-                    {(() => {
-                      const sess = getSessionStatus(dev);
-                      if (timeLimitEnabled && sess.isSessionMode) {
-                        const sessPct =
-                          sess.limitMin > 0
-                            ? Math.min(100, Math.round((sess.elapsedSec / (sess.limitMin * 60)) * 100))
-                            : 100;
-                        return (
-                          <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-3">
-                            <div className="flex items-center justify-between text-sm">
-                              <span className="flex items-center gap-1.5 font-semibold text-indigo-900">
-                                <Clock className="w-4 h-4 text-indigo-600" />
-                                Phiên sử dụng ({formatMinutes(sess.limitMin)}):
-                              </span>
-                              <span className="font-bold text-indigo-950">
-                                {sess.expired ? (
-                                  <span className="text-rose-600">Đã hết phiên</span>
-                                ) : (
-                                  <>Còn {formatDuration(sess.remainingSec)}</>
-                                )}
-                              </span>
-                            </div>
-
-                            <div className="w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all ${
-                                  sess.expired
-                                    ? 'bg-rose-500'
-                                    : sess.remainingSec <= 300
-                                    ? 'bg-amber-500'
-                                    : 'bg-indigo-600'
-                                }`}
-                                style={{ width: `${sess.started ? sessPct : 100}%` }}
-                              />
-                            </div>
-
-                            <div className="flex items-center justify-between text-xs text-slate-600 pt-0.5 flex-wrap gap-2">
-                              <span>
-                                Hôm nay: <strong className="text-slate-800">{formatDuration(dev.today_active_seconds)}</strong>
-                              </span>
-                              <span>
-                                Đầu tháng đến nay:{' '}
-                                <strong className="text-slate-800">{formatDuration(dev.mtd_active_seconds)}</strong>
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-3">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="flex items-center gap-1.5 font-medium text-slate-600">
-                              <Clock className="w-4 h-4 text-brand-600" />
-                              Hôm nay đã dùng:
-                            </span>
-                            <span className="font-bold text-slate-900 flex items-center gap-1">
-                              {formatDuration(dev.today_active_seconds)}{' '}
-                              <span className="text-slate-400 font-normal">
-                                /{' '}
-                                {timeLimitEnabled ? (
-                                  formatMinutes(dev.effective_daily_limit_minutes)
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                                    <InfinityIcon className="w-3.5 h-3.5" />
-                                    Không giới hạn
-                                  </span>
-                                )}
-                              </span>
-                            </span>
-                          </div>
-
-                          {timeLimitEnabled && (
-                            <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all ${
-                                  percent >= 95
-                                    ? 'bg-red-500'
-                                    : percent >= 75
-                                    ? 'bg-amber-500'
-                                    : 'bg-brand-600'
-                                }`}
-                                style={{ width: `${percent}%` }}
-                              />
-                            </div>
-                          )}
-
-                          <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-                            <span className="flex items-center gap-1">
-                              <CalendarClock className="w-3.5 h-3.5" />
-                              Từ đầu tháng đến nay:{' '}
-                              <strong className="text-slate-800">{formatDuration(dev.mtd_active_seconds)}</strong>
-                            </span>
-                            {isLocked && (
-                              <span className="text-amber-700 font-semibold">
-                                Màn hình đang khóa ({dev.reported_state.lock_reason || 'Phụ huynh khóa'})
-                              </span>
+                    {timeLimitEnabled && sess.isSessionMode ? (
+                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2.5">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-1.5 font-semibold text-slate-700">
+                            <Clock className="w-4 h-4 text-indigo-600" />
+                            Phiên sử dụng ({formatMinutes(sess.limitMin)})
+                          </span>
+                          <span className="font-extrabold text-slate-900">
+                            {sess.expired ? (
+                              <span className="text-rose-600">Đã hết phiên</span>
+                            ) : (
+                              <>Còn {formatDuration(sess.remainingSec)}</>
                             )}
-                          </div>
+                          </span>
                         </div>
-                      );
-                    })()}
 
-                    {/* Configuration Switches: Web Data Collection & Time Limit Enforcement */}
-                    <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-2.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        Cấu hình giám sát & điều khiển
+                        <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              sess.expired
+                                ? 'bg-rose-500'
+                                : sess.remainingSec <= 300
+                                ? 'bg-amber-500'
+                                : 'bg-indigo-600'
+                            }`}
+                            style={{
+                              width: `${
+                                sess.started && sess.limitMin > 0
+                                  ? Math.min(100, Math.round((sess.elapsedSec / (sess.limitMin * 60)) * 100))
+                                  : 100
+                              }%`,
+                            }}
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs text-slate-500 pt-0.5 flex-wrap gap-2">
+                          <span>
+                            Hôm nay: <strong className="text-slate-800">{formatDuration(dev.today_active_seconds)}</strong>
+                          </span>
+                          <span>
+                            Đầu tháng đến nay:{' '}
+                            <strong className="text-slate-800">{formatDuration(dev.mtd_active_seconds)}</strong>
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2.5">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="flex items-center gap-1.5 font-semibold text-slate-700">
+                            <Clock className="w-4 h-4 text-brand-600" />
+                            Hôm nay đã dùng
+                          </span>
+                          <span className="font-extrabold text-slate-900 flex items-center gap-1">
+                            {formatDuration(dev.today_active_seconds)}{' '}
+                            <span className="text-slate-400 font-normal">
+                              /{' '}
+                              {timeLimitEnabled ? (
+                                formatMinutes(dev.effective_daily_limit_minutes)
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                                  <InfinityIcon className="w-3.5 h-3.5" />
+                                  Không giới hạn
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </div>
+
+                        {timeLimitEnabled && (
+                          <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                percent >= 95
+                                  ? 'bg-red-500'
+                                  : percent >= 75
+                                  ? 'bg-amber-500'
+                                  : 'bg-brand-600'
+                              }`}
+                              style={{ width: `${percent}%` }}
+                            />
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between text-xs text-slate-500 pt-0.5">
+                          <span className="flex items-center gap-1">
+                            <CalendarClock className="w-3.5 h-3.5" />
+                            Đầu tháng đến nay:{' '}
+                            <strong className="text-slate-800">{formatDuration(dev.mtd_active_seconds)}</strong>
+                          </span>
+                          {isLocked && (
+                            <span className="text-amber-700 font-semibold">
+                              Đang khóa
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Prominent Quick Time Grant Boxes: Cấp Phiên Mới & Cộng Vào Lịch */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* Prominent Box 1: Cấp phiên mới */}
+                      <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50 to-brand-50/60 border border-indigo-200/90 space-y-2.5">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-900">
+                          <Play className="w-3.5 h-3.5 text-indigo-600 fill-indigo-600" />
+                          Cấp phiên mới
+                        </div>
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {[30, 45, 60, 90].map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              disabled={isBusy || !monitoringEnabled}
+                              onClick={() => void handleStartSession(dev, m)}
+                              className="py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition active:scale-[0.97] disabled:opacity-50"
+                              title={`Mở ngay phiên sử dụng ${m} phút`}
+                            >
+                              {m}p
+                            </button>
+                          ))}
+                        </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {/* Toggle 1: On/Off Web History */}
-                        <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Globe className={`w-4 h-4 shrink-0 ${webHistoryEnabled ? 'text-brand-600' : 'text-slate-400'}`} />
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-slate-800 truncate">Thu thập dữ liệu Web</div>
-                              <div className="text-[11px] text-slate-500">
-                                {webHistoryEnabled ? 'Đang bật thu thập' : 'Đã tắt thu thập'}
-                              </div>
-                            </div>
+                      {/* Prominent Box 2: Cộng thêm vào lịch hôm nay */}
+                      <div
+                        className={`p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50/60 border border-emerald-200/90 space-y-2.5 ${
+                          !timeLimitEnabled ? 'opacity-50 pointer-events-none' : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                            <Plus className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
+                            Cộng thêm vào lịch
                           </div>
-                          <ToggleSwitch
-                            checked={webHistoryEnabled}
-                            disabled={isBusy || !monitoringEnabled}
-                            onChange={() => void patchControls(dev, { web_history_enabled: !webHistoryEnabled })}
-                          />
+                          {dev.time_policy.bonus_minutes_today !== 0 && (
+                            <button
+                              type="button"
+                              disabled={isBusy || !monitoringEnabled || !timeLimitEnabled}
+                              onClick={() => void handleBonus(dev, 0, true)}
+                              className="text-[11px] font-semibold text-emerald-800 hover:underline"
+                            >
+                              Reset ({dev.time_policy.bonus_minutes_today > 0 ? '+' : ''}
+                              {dev.time_policy.bonus_minutes_today}p)
+                            </button>
+                          )}
                         </div>
-
-                        {/* Toggle 2: On/Off Time Limit */}
-                        <div className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Clock className={`w-4 h-4 shrink-0 ${timeLimitEnabled ? 'text-brand-600' : 'text-slate-400'}`} />
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-slate-800 truncate">Thiết lập giờ dùng</div>
-                              <div className="text-[11px] text-slate-500">
-                                {timeLimitEnabled ? 'Giới hạn theo lịch' : 'Dùng thoải mái'}
-                              </div>
-                            </div>
-                          </div>
-                          <ToggleSwitch
-                            checked={timeLimitEnabled}
-                            disabled={isBusy || !monitoringEnabled}
-                            onChange={() => void patchControls(dev, { time_limit_enabled: !timeLimitEnabled })}
-                          />
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[15, 30, 60].map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              disabled={isBusy || !monitoringEnabled || !timeLimitEnabled}
+                              onClick={() => void handleBonus(dev, m)}
+                              className="py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-[0.97] disabled:opacity-50"
+                              title={`Cộng thêm ${m} phút vào giới hạn hôm nay`}
+                            >
+                              +{m}p
+                            </button>
+                          ))}
                         </div>
                       </div>
                     </div>
 
-                    {/* Instant Action Buttons */}
-                    <div className="grid grid-cols-2 gap-3">
+                    {/* Primary Instant Controls */}
+                    <div className="grid grid-cols-2 gap-3 pt-1">
                       <button
                         disabled={isBusy || !monitoringEnabled}
                         onClick={() =>
@@ -608,7 +769,7 @@ export const DashboardPage: React.FC = () => {
                         }
                         className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold border transition ${
                           dev.controls.force_lock_screen
-                            ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700'
+                            ? 'bg-amber-600 text-white border-amber-600 hover:bg-amber-700 shadow-sm'
                             : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                         }`}
                       >
@@ -632,7 +793,7 @@ export const DashboardPage: React.FC = () => {
                         }
                         className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold border transition ${
                           dev.controls.network_blocked
-                            ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
+                            ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700 shadow-sm'
                             : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                         }`}
                       >
@@ -648,51 +809,6 @@ export const DashboardPage: React.FC = () => {
                           </>
                         )}
                       </button>
-                    </div>
-
-                    {/* Quick Session Grant / Bonus Time & Software Install Policy */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-medium text-slate-500 mr-0.5">Cấp phiên mới:</span>
-                        {[30, 45, 60].map((m) => (
-                          <button
-                            key={m}
-                            disabled={isBusy || !monitoringEnabled}
-                            onClick={() => void handleStartSession(dev, m)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
-                            title={`Mở ngay 1 phiên sử dụng ${m} phút`}
-                          >
-                            {m}p
-                          </button>
-                        ))}
-                        <span className="text-slate-300 mx-0.5">|</span>
-                        <button
-                          disabled={isBusy || !monitoringEnabled || !timeLimitEnabled}
-                          onClick={() => void handleBonus(dev, 15)}
-                          className="px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-40"
-                          title="Cộng thêm 15 phút vào lịch ngày hôm nay"
-                        >
-                          +15p
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <ShieldAlert className="w-3.5 h-3.5 text-slate-400" />
-                        <select
-                          disabled={isBusy || !monitoringEnabled}
-                          value={dev.controls.software_install_policy}
-                          onChange={(e) =>
-                            void patchControls(dev, {
-                              software_install_policy: e.target.value as SoftwareInstallPolicy,
-                            })
-                          }
-                          className="text-xs font-medium rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white text-slate-700 outline-none focus:ring-2 focus:ring-brand-500"
-                        >
-                          <option value="require_password">Cài PM: Đòi Mã PIN</option>
-                          <option value="block_all">Cài PM: Cấm toàn bộ</option>
-                          <option value="allow">Cài PM: Cho phép</option>
-                        </select>
-                      </div>
                     </div>
                   </div>
                 </div>
