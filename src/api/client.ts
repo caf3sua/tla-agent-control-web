@@ -157,6 +157,13 @@ export const devicesApi = {
     const { data } = await http.post<Device>(`/devices/${deviceId}/bonus-time`, { add_minutes, reset });
     return data;
   },
+  startSession: async (deviceId: string, duration_minutes: number, switch_to_session_mode = true) => {
+    const { data } = await http.post<Device>(`/devices/${deviceId}/start-session`, {
+      duration_minutes,
+      switch_to_session_mode,
+    });
+    return data;
+  },
   remove: async (deviceId: string) => {
     await http.delete(`/devices/${deviceId}`);
   },

@@ -58,11 +58,18 @@ export interface DeviceControls {
   software_install_policy: SoftwareInstallPolicy;
 }
 
+export type TimeControlMode = 'schedule' | 'session';
+
 export interface TimePolicy {
+  mode?: TimeControlMode;
   daily_limit_minutes: number;
   weekday_limits?: Record<string, number> | null;
   allowed_windows: AllowedTimeWindow[];
   warning_minutes_before: number;
+  voice_warning_enabled?: boolean;
+  session_limit_minutes?: number;
+  session_started_at?: string | null;
+  session_id?: string | null;
   bonus_minutes_date?: string | null;
   bonus_minutes_today: number;
   timezone_offset_minutes: number;

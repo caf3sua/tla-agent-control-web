@@ -105,6 +105,38 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const handleStartSession = async (dev: Device, durationMinutes: number) => {
+    setBusyDeviceId(dev.id);
+    try {
+      const updated = await devicesApi.startSession(dev.id, durationMinutes, true);
+      setDevices((prev) => prev.map((d) => (d.id === dev.id ? updated : d)));
+    } finally {
+      setBusyDeviceId(null);
+    }
+  };
+
+  const getSessionStatus = (dev: Device) => {
+    const isSessionMode = dev.time_policy.mode === 'session';
+    const limitMin = dev.time_policy.session_limit_minutes || 60;
+    const limitSec = limitMin * 60;
+    if (!dev.time_policy.session_started_at) {
+      return { isSessionMode, limitMin, elapsedSec: 0, remainingSec: 0, expired: true, started: false };
+    }
+    const elapsedSec = Math.max(
+      0,
+      Math.floor((Date.now() - new Date(dev.time_policy.session_started_at).getTime()) / 1000)
+    );
+    const remainingSec = Math.max(0, limitSec - elapsedSec);
+    return {
+      isSessionMode,
+      limitMin,
+      elapsedSec,
+      remainingSec,
+      expired: remainingSec <= 0,
+      started: true,
+    };
+  };
+
   const activeMonitoringCount = devices.filter((d) => d.controls.monitoring_enabled !== false).length;
   const inactiveCount = devices.length - activeMonitoringCount;
   const onlineCount = devices.filter((d) => d.is_online).length;
@@ -418,57 +450,109 @@ export const DashboardPage: React.FC = () => {
 
                   {/* Body Controls (Dimmed when Inactive) */}
                   <div className={`space-y-4 transition ${!monitoringEnabled ? 'opacity-50 pointer-events-none select-none' : ''}`}>
-                    {/* Usage Today & MTD */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-3">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="flex items-center gap-1.5 font-medium text-slate-600">
-                          <Clock className="w-4 h-4 text-brand-600" />
-                          Hôm nay đã dùng:
-                        </span>
-                        <span className="font-bold text-slate-900 flex items-center gap-1">
-                          {formatDuration(dev.today_active_seconds)}{' '}
-                          <span className="text-slate-400 font-normal">
-                            /{' '}
-                            {timeLimitEnabled ? (
-                              formatMinutes(dev.effective_daily_limit_minutes)
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                                <InfinityIcon className="w-3.5 h-3.5" />
-                                Không giới hạn
+                    {/* Usage Today / Session & MTD */}
+                    {(() => {
+                      const sess = getSessionStatus(dev);
+                      if (timeLimitEnabled && sess.isSessionMode) {
+                        const sessPct =
+                          sess.limitMin > 0
+                            ? Math.min(100, Math.round((sess.elapsedSec / (sess.limitMin * 60)) * 100))
+                            : 100;
+                        return (
+                          <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-3">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="flex items-center gap-1.5 font-semibold text-indigo-900">
+                                <Clock className="w-4 h-4 text-indigo-600" />
+                                Phiên sử dụng ({formatMinutes(sess.limitMin)}):
+                              </span>
+                              <span className="font-bold text-indigo-950">
+                                {sess.expired ? (
+                                  <span className="text-rose-600">Đã hết phiên</span>
+                                ) : (
+                                  <>Còn {formatDuration(sess.remainingSec)}</>
+                                )}
+                              </span>
+                            </div>
+
+                            <div className="w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  sess.expired
+                                    ? 'bg-rose-500'
+                                    : sess.remainingSec <= 300
+                                    ? 'bg-amber-500'
+                                    : 'bg-indigo-600'
+                                }`}
+                                style={{ width: `${sess.started ? sessPct : 100}%` }}
+                              />
+                            </div>
+
+                            <div className="flex items-center justify-between text-xs text-slate-600 pt-0.5 flex-wrap gap-2">
+                              <span>
+                                Hôm nay: <strong className="text-slate-800">{formatDuration(dev.today_active_seconds)}</strong>
+                              </span>
+                              <span>
+                                Đầu tháng đến nay:{' '}
+                                <strong className="text-slate-800">{formatDuration(dev.mtd_active_seconds)}</strong>
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-3">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="flex items-center gap-1.5 font-medium text-slate-600">
+                              <Clock className="w-4 h-4 text-brand-600" />
+                              Hôm nay đã dùng:
+                            </span>
+                            <span className="font-bold text-slate-900 flex items-center gap-1">
+                              {formatDuration(dev.today_active_seconds)}{' '}
+                              <span className="text-slate-400 font-normal">
+                                /{' '}
+                                {timeLimitEnabled ? (
+                                  formatMinutes(dev.effective_daily_limit_minutes)
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
+                                    <InfinityIcon className="w-3.5 h-3.5" />
+                                    Không giới hạn
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                          </div>
+
+                          {timeLimitEnabled && (
+                            <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  percent >= 95
+                                    ? 'bg-red-500'
+                                    : percent >= 75
+                                    ? 'bg-amber-500'
+                                    : 'bg-brand-600'
+                                }`}
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                            <span className="flex items-center gap-1">
+                              <CalendarClock className="w-3.5 h-3.5" />
+                              Từ đầu tháng đến nay:{' '}
+                              <strong className="text-slate-800">{formatDuration(dev.mtd_active_seconds)}</strong>
+                            </span>
+                            {isLocked && (
+                              <span className="text-amber-700 font-semibold">
+                                Màn hình đang khóa ({dev.reported_state.lock_reason || 'Phụ huynh khóa'})
                               </span>
                             )}
-                          </span>
-                        </span>
-                      </div>
-
-                      {timeLimitEnabled && (
-                        <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all ${
-                              percent >= 95
-                                ? 'bg-red-500'
-                                : percent >= 75
-                                ? 'bg-amber-500'
-                                : 'bg-brand-600'
-                            }`}
-                            style={{ width: `${percent}%` }}
-                          />
+                          </div>
                         </div>
-                      )}
-
-                      <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-                        <span className="flex items-center gap-1">
-                          <CalendarClock className="w-3.5 h-3.5" />
-                          Từ đầu tháng đến nay:{' '}
-                          <strong className="text-slate-800">{formatDuration(dev.mtd_active_seconds)}</strong>
-                        </span>
-                        {isLocked && (
-                          <span className="text-amber-700 font-semibold">
-                            Màn hình đang khóa ({dev.reported_state.lock_reason || 'Phụ huynh khóa'})
-                          </span>
-                        )}
-                      </div>
-                    </div>
+                      );
+                    })()}
 
                     {/* Configuration Switches: Web Data Collection & Time Limit Enforcement */}
                     <div className="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-2.5">
@@ -566,34 +650,30 @@ export const DashboardPage: React.FC = () => {
                       </button>
                     </div>
 
-                    {/* Bonus Time & Software Install Policy */}
+                    {/* Quick Session Grant / Bonus Time & Software Install Policy */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                      <div className={`flex items-center gap-1.5 ${!timeLimitEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
-                        <span className="text-xs font-medium text-slate-500 mr-1">Thưởng giờ hôm nay:</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-xs font-medium text-slate-500 mr-0.5">Cấp phiên mới:</span>
+                        {[30, 45, 60].map((m) => (
+                          <button
+                            key={m}
+                            disabled={isBusy || !monitoringEnabled}
+                            onClick={() => void handleStartSession(dev, m)}
+                            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
+                            title={`Mở ngay 1 phiên sử dụng ${m} phút`}
+                          >
+                            {m}p
+                          </button>
+                        ))}
+                        <span className="text-slate-300 mx-0.5">|</span>
                         <button
                           disabled={isBusy || !monitoringEnabled || !timeLimitEnabled}
                           onClick={() => void handleBonus(dev, 15)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                          className="px-2 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 disabled:opacity-40"
+                          title="Cộng thêm 15 phút vào lịch ngày hôm nay"
                         >
                           +15p
                         </button>
-                        <button
-                          disabled={isBusy || !monitoringEnabled || !timeLimitEnabled}
-                          onClick={() => void handleBonus(dev, 30)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                        >
-                          +30p
-                        </button>
-                        {dev.time_policy.bonus_minutes_today !== 0 && (
-                          <button
-                            disabled={isBusy || !monitoringEnabled || !timeLimitEnabled}
-                            onClick={() => void handleBonus(dev, 0, true)}
-                            className="px-2 py-1 rounded-lg text-xs text-slate-500 hover:bg-slate-100"
-                          >
-                            Reset ({dev.time_policy.bonus_minutes_today > 0 ? '+' : ''}
-                            {dev.time_policy.bonus_minutes_today}p)
-                          </button>
-                        )}
                       </div>
 
                       <div className="flex items-center gap-1.5">
