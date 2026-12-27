@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Plus, Shield, UserCheck, UserX } from 'lucide-react';
+import { Home, Laptop, Plus, Shield, UserCheck, Users, UserX, Wifi } from 'lucide-react';
 import { adminApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { AdminOverview, User } from '../types';
@@ -84,21 +84,41 @@ export const AdminPage: React.FC = () => {
 
       {overview && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">Tổng tài khoản</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-1">{overview.total_users}</div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-medium text-slate-500">Tổng tài khoản</div>
+              <div className="text-2xl font-extrabold text-slate-900 mt-1">{overview.total_users}</div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5" />
+            </div>
           </div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">Tổng Gia đình</div>
-            <div className="text-2xl font-extrabold text-brand-600 mt-1">{overview.total_families}</div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-medium text-slate-500">Tổng Gia đình</div>
+              <div className="text-2xl font-extrabold text-brand-600 mt-1">{overview.total_families}</div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+              <Home className="w-5 h-5" />
+            </div>
           </div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">Tổng PC đã ghép nối</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-1">{overview.total_devices}</div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-medium text-slate-500">Tổng PC đã ghép nối</div>
+              <div className="text-2xl font-extrabold text-slate-900 mt-1">{overview.total_devices}</div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <Laptop className="w-5 h-5" />
+            </div>
           </div>
-          <div className="bg-white p-4 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">PC đang Online</div>
-            <div className="text-2xl font-extrabold text-emerald-600 mt-1">{overview.online_devices}</div>
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-medium text-slate-500">PC đang Online</div>
+              <div className="text-2xl font-extrabold text-emerald-600 mt-1">{overview.online_devices}</div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Wifi className="w-5 h-5" />
+            </div>
           </div>
         </div>
       )}
